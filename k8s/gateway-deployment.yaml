@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hc-enterprise-kg-gateway
+  namespace: hc-enterprise-kg
+  labels:
+    app: hc-enterprise-kg-gateway
+    app.kubernetes.io/part-of: hc-enterprise-kg
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hc-enterprise-kg-gateway
+  template:
+    metadata:
+      labels:
+        app: hc-enterprise-kg-gateway
+    spec:
+      containers:
+        - name: gateway
+          image: hc-enterprise-kg-gateway:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: HCKG_GRAPH_PATH
+              value: /app/data/graph.json
+            - name: HCKG_CORS_ORIGINS
+              value: '["http://localhost:3000"]'
+            - name: HCKG_LOG_LEVEL
+              value: INFO
+          volumeMounts:
+            - name: graph-data
+              mountPath: /app/data
+              readOnly: true
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      volumes:
+        - name: graph-data
+          persistentVolumeClaim:
+            claimName: hc-enterprise-kg-graph-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hc-enterprise-kg-gateway
+  namespace: hc-enterprise-kg
+spec:
+  selector:
+    app: hc-enterprise-kg-gateway
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP

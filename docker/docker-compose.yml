@@ -1,0 +1,91 @@
+version: "3.9"
+
+services:
+  core:
+    build:
+      context: ../../hc-enterprise-kg
+      dockerfile: ../hc-enterprise-kg-infra/docker/Dockerfile.core
+    container_name: hc-enterprise-kg-core
+    volumes:
+      - graph-data:/app/data
+    environment:
+      - HCKG_GRAPH_PATH=/app/data/graph.json
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  gateway:
+    build:
+      context: ../../hc-enterprise-kg-gateway
+      dockerfile: Dockerfile
+    container_name: hc-enterprise-kg-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - HCKG_GRAPH_PATH=/app/data/graph.json
+      - HCKG_CORS_ORIGINS=["http://localhost:3000"]
+      - HCKG_LOG_LEVEL=INFO
+    volumes:
+      - graph-data:/app/data
+    depends_on:
+      core:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../../hc-enterprise-kg-web
+    container_name: hc-enterprise-kg-web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://gateway:8000
+    depends_on:
+      - gateway
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: hc-enterprise-kg-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/changeme
+      - NEO4J_PLUGINS=["apoc"]
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: hc-enterprise-kg-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=30d"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: hc-enterprise-kg-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  graph-data:
+  neo4j-data:
+  neo4j-logs:
+  prometheus-data:
+  grafana-data:

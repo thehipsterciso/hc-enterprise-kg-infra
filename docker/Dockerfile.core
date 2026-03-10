@@ -1,0 +1,16 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install poetry && \
+    poetry config virtualenvs.create false
+
+COPY pyproject.toml poetry.lock* ./
+RUN poetry install --no-interaction --no-ansi --without dev
+
+COPY src/ ./src/
+
+RUN mkdir -p /app/data
+
+# Generate default graph on startup if none exists
+CMD ["sh", "-c", "if [ ! -f /app/data/graph.json ]; then poetry run hckg demo --output /app/data/graph.json; fi && tail -f /dev/null"]

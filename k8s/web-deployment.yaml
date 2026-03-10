@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hc-enterprise-kg-web
+  namespace: hc-enterprise-kg
+  labels:
+    app: hc-enterprise-kg-web
+    app.kubernetes.io/part-of: hc-enterprise-kg
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hc-enterprise-kg-web
+  template:
+    metadata:
+      labels:
+        app: hc-enterprise-kg-web
+    spec:
+      containers:
+        - name: web
+          image: hc-enterprise-kg-web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: http://hc-enterprise-kg-gateway:8000
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hc-enterprise-kg-web
+  namespace: hc-enterprise-kg
+spec:
+  selector:
+    app: hc-enterprise-kg-web
+  ports:
+    - port: 3000
+      targetPort: 3000
+  type: ClusterIP

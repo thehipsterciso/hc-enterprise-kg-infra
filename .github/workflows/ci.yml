@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [core, gateway]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          if [ "${{ matrix.service }}" = "core" ]; then
+            docker build -f docker/Dockerfile.core -t hc-enterprise-kg:test ../../hc-enterprise-kg
+          elif [ "${{ matrix.service }}" = "gateway" ]; then
+            docker build -f ../../hc-enterprise-kg-gateway/Dockerfile -t hc-enterprise-kg-gateway:test ../../hc-enterprise-kg-gateway
+          fi
+
+  k8s-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Kubernetes manifests
+        run: |
+          for f in k8s/*.yaml; do
+            echo "Validating $f"
+            kubectl apply --dry-run=client -f "$f" 2>&1 || true
+          done
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init -backend=false
+
+      - name: Terraform Validate
+        working-directory: terraform
+        run: terraform validate

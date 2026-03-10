@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hc-enterprise-kg-core
+  namespace: hc-enterprise-kg
+  labels:
+    app: hc-enterprise-kg-core
+    app.kubernetes.io/part-of: hc-enterprise-kg
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hc-enterprise-kg-core
+  template:
+    metadata:
+      labels:
+        app: hc-enterprise-kg-core
+    spec:
+      containers:
+        - name: core
+          image: hc-enterprise-kg:latest
+          env:
+            - name: HCKG_GRAPH_PATH
+              value: /app/data/graph.json
+          volumeMounts:
+            - name: graph-data
+              mountPath: /app/data
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+      volumes:
+        - name: graph-data
+          persistentVolumeClaim:
+            claimName: hc-enterprise-kg-graph-pvc
